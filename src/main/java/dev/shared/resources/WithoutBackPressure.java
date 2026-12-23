@@ -3,7 +3,10 @@ package dev.shared.resources;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-/** Part 1: a plain queue between two threads. Nothing ever tells the producer to wait. */
+/**
+ * Round 1: the chef (the producer) puts plates on a counter with no size limit.
+ * Nobody ever tells him to wait for the waiter (the consumer).
+ */
 final class WithoutBackPressure {
 
     private final DemoConfig config;
@@ -12,38 +15,38 @@ final class WithoutBackPressure {
         this.config = config;
     }
 
-    /** Runs the scenario and returns the most items that were ever waiting at once. */
+    /** Runs the scenario and returns the most plates that were ever waiting at once. */
     int run() throws InterruptedException {
         EventTracker tracker = new EventTracker();
-        BlockingQueue<Integer> queue = new LinkedBlockingQueue<>();   // unbounded: add() never blocks
+        BlockingQueue<Integer> counter = new LinkedBlockingQueue<>();   // no size limit: add() never blocks
 
-        Thread producer = new Thread(() -> produce(queue, tracker));
-        Thread consumer = new Thread(() -> consume(queue, tracker));
+        Thread chef = new Thread(() -> chefCooks(counter, tracker));
+        Thread waiter = new Thread(() -> waiterServes(counter, tracker));
 
-        producer.start();
-        consumer.start();
-        producer.join();
-        consumer.join();
+        chef.start();
+        waiter.start();
+        chef.join();
+        waiter.join();
 
         return tracker.peak();
     }
 
     @SuppressWarnings("JavaPrintToLogpoint") // console output is the demo
-    private void produce(BlockingQueue<Integer> queue, EventTracker tracker) {
-        for (int item = 1; item <= config.totalItems(); item++) {
-            queue.add(item);                                          // the producer is never asked to wait
-            tracker.produced("pushed #" + item);
+    private void chefCooks(BlockingQueue<Integer> counter, EventTracker tracker) {
+        for (int plate = 1; plate <= config.totalPlates(); plate++) {
+            counter.add(plate);                                         // the chef is never asked to wait
+            tracker.cooked("cooked plate #" + plate);
         }
-        System.out.println("          ^ producer is already DONE. Nothing ever slowed it down.");
+        System.out.println("          ^ the chef is already DONE. Nobody ever told him to slow down.");
     }
 
-    @SuppressWarnings("BusyWait") // the sleep simulates slow work, it does not poll
-    private void consume(BlockingQueue<Integer> queue, EventTracker tracker) {
+    @SuppressWarnings("BusyWait") // the sleep simulates a slow waiter, it does not poll
+    private void waiterServes(BlockingQueue<Integer> counter, EventTracker tracker) {
         try {
-            for (int count = 0; count < config.totalItems(); count++) {
-                int item = queue.take();
-                Thread.sleep(config.consumerDelayMillis());           // slow work
-                tracker.consumed("finished #" + item);
+            for (int count = 0; count < config.totalPlates(); count++) {
+                int plate = counter.take();
+                Thread.sleep(config.waiterDelayMillis());               // slow work
+                tracker.served("served plate #" + plate);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -12,8 +12,8 @@ import org.apache.pekko.stream.javadsl.Source;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Part 2: the same producer and consumer, connected by a Pekko stream.
- * The consumer's demand travels upstream, so the producer only emits when there is room.
+ * Round 2: the same chef (the producer) and waiter (the consumer), connected by a Pekko stream.
+ * The waiter's demand travels back to the chef, so he only cooks when there is room on the counter.
  */
 final class WithBackPressure {
 
@@ -23,7 +23,7 @@ final class WithBackPressure {
         this.config = config;
     }
 
-    /** Runs the scenario and returns the most items that were ever waiting at once. */
+    /** Runs the scenario and returns the most plates that were ever waiting at once. */
     int run() throws Exception {
         ActorSystem system = ActorSystem.create("backpressure-demo");
         try {
@@ -37,25 +37,25 @@ final class WithBackPressure {
     }
 
     private RunnableGraph<CompletionStage<Done>> buildStream(EventTracker tracker) {
-        return fastProducer(tracker)
-                .async()                                              // producer and consumer run independently
-                .toMat(slowConsumer(tracker), Keep.right())
-                .withAttributes(Attributes.inputBuffer(config.bufferSize(), config.bufferSize()));  // tiny buffer
+        return fastChef(tracker)
+                .async()                                                // chef and waiter get their own workstations
+                .toMat(slowWaiter(tracker), Keep.right())
+                .withAttributes(Attributes.inputBuffer(config.counterSize(), config.counterSize()));  // the counter
     }
 
-    /** Could emit every item instantly. It only emits when the stream asks for one. */
-    private Source<Integer, NotUsed> fastProducer(EventTracker tracker) {
-        return Source.range(1, config.totalItems())
-                .map(item -> {
-                    tracker.produced("emitted #" + item);
-                    return item;
+    /** Could cook every plate instantly. He only cooks when the stream asks for one. */
+    private Source<Integer, NotUsed> fastChef(EventTracker tracker) {
+        return Source.range(1, config.totalPlates())
+                .map(plate -> {
+                    tracker.cooked("cooked plate #" + plate);
+                    return plate;
                 });
     }
 
-    private Sink<Integer, CompletionStage<Done>> slowConsumer(EventTracker tracker) {
-        return Sink.foreach(item -> {
-            Thread.sleep(config.consumerDelayMillis());               // slow work
-            tracker.consumed("finished #" + item);
+    private Sink<Integer, CompletionStage<Done>> slowWaiter(EventTracker tracker) {
+        return Sink.foreach(plate -> {
+            Thread.sleep(config.waiterDelayMillis());                   // slow work
+            tracker.served("served plate #" + plate);
         });
     }
 }

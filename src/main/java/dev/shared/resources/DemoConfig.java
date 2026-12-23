@@ -1,9 +1,9 @@
 package dev.shared.resources;
 
 /** The three numbers that control the demo. */
-record DemoConfig(int totalItems, long consumerDelayMillis, int bufferSize) {
+record DemoConfig(int totalPlates, long waiterDelayMillis, int counterSize) {
 
-    /** 20 items, a consumer that needs 300 ms per item, and room for 4 items between producer and consumer. */
+    /** 20 plates, a waiter who needs 300 ms per plate, and a counter with room for 4 plates. */
     static DemoConfig defaults() {
         return new DemoConfig(20, 300, 4);
     }
